@@ -29,6 +29,14 @@ function calculateYearlyBenefit(card, profile) {
   };
 }
 
+// A dedicated fuel card beats a card with extra fuel rewards,
+// which beats a card that only waives the fuel surcharge.
+function fuelScore(card) {
+  if (card.type.toLowerCase().includes('fuel')) return 9;
+  if (card.cashback_rules && card.cashback_rules.fuel) return 7;
+  return card.fuel_benefits && card.fuel_benefits !== 'None' ? 5 : 2;
+}
+
 function calculateScore(card, priorities, profile, income, creditScore) {
   // priorities = { cashback: 5, rewards: 5, travel: 5, fuel: 5, insurance: 5 }
   // Simulate an internal static scoring logic that uses weights and the dynamic inputs.
@@ -39,7 +47,7 @@ function calculateScore(card, priorities, profile, income, creditScore) {
     cashback: card.type.toLowerCase().includes('cashback') ? 9 : 3,
     rewards: card.type.toLowerCase().includes('rewards') ? 8 : 4,
     travel: card.type.toLowerCase().includes('travel') ? 8 : 2,
-    fuel: card.type.toLowerCase().includes('fuel') || (card.fuel_benefits !== 'None') ? 8 : 2,
+    fuel: fuelScore(card),
     insurance: card.insurance_details !== 'None' ? 7 : 1
   };
 

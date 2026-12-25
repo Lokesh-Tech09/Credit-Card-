@@ -25,13 +25,16 @@ export default function CalculatorPage() {
       });
       if (res.ok) {
         const data = await res.json();
-        const formatted = data.cards.slice(0, 6).map((c: any) => {
+        const formatted = data.cards.map((c: any) => {
           const totalSpend = Object.values(profile).reduce((a: any, b: any) => a + b, 0);
           const cashback = c.calc?.totalCashback || (totalSpend * 12 * 0.015);
           const fees = c.annual_fee || 0;
           const net = cashback - fees;
           return { name: c.name, Cashback: Math.round(cashback), Fees: fees, Net: Math.round(net) };
-        });
+        })
+          // The API orders by priority score; this page is about money, so order by net benefit
+          .sort((a: any, b: any) => b.Net - a.Net)
+          .slice(0, 6);
         setResults(formatted);
         if (formatted.length >= 2) {
           setBestSaving(Math.round(formatted[0].Net - formatted[1].Net));
@@ -45,7 +48,7 @@ export default function CalculatorPage() {
         { name: 'HDFC Millennia', Cashback: Math.round(totalSpend * 12 * 0.03), Fees: 1000, Net: Math.round(totalSpend * 12 * 0.03 - 1000) },
         { name: 'IDFC First WOW', Cashback: Math.round(totalSpend * 12 * 0.015), Fees: 0, Net: Math.round(totalSpend * 12 * 0.015) },
         { name: 'Axis Neo Travel', Cashback: Math.round(totalSpend * 12 * 0.01), Fees: 0, Net: Math.round(totalSpend * 12 * 0.01) },
-      ];
+      ].sort((a, b) => b.Net - a.Net);
       setResults(demo);
       setBestSaving(Math.round(demo[0].Net - demo[1].Net));
     }
