@@ -6,14 +6,30 @@ const { query } = require('../db');
 const authMiddleware = require('../middleware/auth');
 const userStore = require('../db/user-store');
 
-const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || 'rzp_test_placeholder_key_id';
-const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'rzp_test_placeholder_key_secret';
-const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || 'stackr_webhook_secret';
+// These values have been published in this repo, so they must never be accepted as real secrets.
+const PUBLIC_VALUES = ['rzp_test_placeholder_key_id', 'rzp_test_placeholder_key_secret', 'stackr_webhook_secret'];
+const readSecret = (name) => {
+  const value = (process.env[name] || '').trim();
+  return value && !PUBLIC_VALUES.includes(value) ? value : null;
+};
 
-const razorpayInstance = new Razorpay({
-  key_id: RAZORPAY_KEY_ID,
-  key_secret: RAZORPAY_KEY_SECRET,
-});
+const RAZORPAY_KEY_ID = readSecret('RAZORPAY_KEY_ID');
+const RAZORPAY_KEY_SECRET = readSecret('RAZORPAY_KEY_SECRET');
+const RAZORPAY_WEBHOOK_SECRET = readSecret('RAZORPAY_WEBHOOK_SECRET');
+
+const paymentsConfigured = Boolean(RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET);
+const razorpayInstance = paymentsConfigured
+  ? new Razorpay({ key_id: RAZORPAY_KEY_ID, key_secret: RAZORPAY_KEY_SECRET })
+  : null;
+
+if (!paymentsConfigured) {
+  console.warn('[Payments] Disabled: set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in backend/.env');
+}
+
+const requirePayments = (req, res, next) => {
+  if (!paymentsConfigured) return res.status(503).json({ error: 'Payments are not set up on this server' });
+  next();
+};
 
 const isDbAvailable = async () => {
   try {
@@ -46,7 +62,7 @@ router.get('/status', authMiddleware, async (req, res) => {
 });
 
 // ── Create Order ──────────────────────────────────────────────────────────────
-router.post('/create-order', authMiddleware, async (req, res) => {
+router.post('/create-order', authMiddleware, requirePayments, async (req, res) => {
   try {
     // Pro plan is ₹999 / year
     const amount = 999 * 100; // in paise
@@ -70,7 +86,7 @@ router.post('/create-order', authMiddleware, async (req, res) => {
 });
 
 // ── Verify Payment ────────────────────────────────────────────────────────────
-router.post('/verify-payment', authMiddleware, async (req, res) => {
+router.post('/verify-payment', authMiddleware, requirePayments, async (req, res) => {
   const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
 
   if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
@@ -119,6 +135,7 @@ router.post('/verify-payment', authMiddleware, async (req, res) => {
 // ── Webhook Handler ───────────────────────────────────────────────────────────
 router.post('/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
   const secret = RAZORPAY_WEBHOOK_SECRET;
+  if (!secret) return res.status(503).json({ error: 'Webhook is not set up on this server' });
 
   const shasum = crypto.createHmac('sha256', secret);
   // Re-stringify the body to verify. This requires express to NOT parse body beforehand,
