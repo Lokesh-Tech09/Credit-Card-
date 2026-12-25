@@ -90,12 +90,12 @@ export default function Login() {
               disabled={loading}
               style={{ width: '100%', padding: 14, opacity: loading ? 0.6 : 1, cursor: loading ? 'not-allowed' : 'pointer' }}
             >
-              {loading ? 'CONTINUING…' : 'CONTINUE'}
+              {loading ? 'SIGNING IN…' : 'SIGN IN'}
             </button>
           </form>
 
           <p style={{ textAlign: 'center', marginTop: 24, fontSize: '0.85rem', color: 'var(--ghost)' }}>
-            If you don't have an account, one will be created automatically.
+            New here? <Link href="/register" style={{ color: 'var(--cyan)' }}>Create an account</Link>
           </p>
         </div>
       </div>

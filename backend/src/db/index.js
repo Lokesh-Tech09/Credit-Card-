@@ -1,5 +1,6 @@
 const { Pool } = require('pg');
 const { createClient } = require('redis');
+const bcrypt = require('bcrypt');
 const fs = require('fs');
 const path = require('path');
 
@@ -43,11 +44,23 @@ const initDb = async () => {
   }
 };
 
+// The login page advertises this demo account, so make sure it exists
+const seedDemoUser = async () => {
+  const hash = await bcrypt.hash('password', 10);
+  await pool.query(
+    `INSERT INTO users (name, email, password_hash, monthly_income, credit_score)
+     VALUES ('Test User', 'test@stackr.com', $1, 75000, 750)
+     ON CONFLICT (email) DO NOTHING`,
+    [hash]
+  );
+};
+
 module.exports = {
   query: (text, params) => pool.query(text, params),
   redisClient,
   redisAvailable: () => redisAvailable,
   connectRedis,
   initDb,
+  seedDemoUser,
   pool
 };

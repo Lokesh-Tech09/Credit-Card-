@@ -53,36 +53,17 @@ router.post('/login', async (req, res) => {
   try {
     if (await isDbAvailable()) {
       const result = await query('SELECT * FROM users WHERE email = $1', [email]);
-      let user = result.rows[0];
-      
-      if (!user) {
-        // Auto-register
-        const hash = await bcrypt.hash(password, 10);
-        const name = email.split('@')[0] || 'User';
-        const resInsert = await query(
-          'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email',
-          [name, email, hash]
-        );
-        user = resInsert.rows[0];
-      } else {
-        const match = await bcrypt.compare(password, user.password_hash);
-        if (!match) return res.status(400).json({ error: 'Invalid email or password' });
-      }
+      const user = result.rows[0];
+      const match = user && await bcrypt.compare(password, user.password_hash);
+      if (!match) return res.status(400).json({ error: 'Invalid email or password' });
       
       const token = jwt.sign({ userId: user.id, name: user.name, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
       return res.json({ user: { id: user.id, name: user.name, email: user.email }, token });
     } else {
       // Persistent JSON file fallback
-      let user = userStore.findByEmail(email);
-      
-      if (!user) {
-        const hash = await bcrypt.hash(password, 10);
-        const name = email.split('@')[0] || 'User';
-        user = userStore.create(name, email, hash);
-      } else {
-        const match = await bcrypt.compare(password, user.password_hash);
-        if (!match) return res.status(400).json({ error: 'Invalid email or password' });
-      }
+      const user = userStore.findByEmail(email);
+      const match = user && await bcrypt.compare(password, user.password_hash);
+      if (!match) return res.status(400).json({ error: 'Invalid email or password' });
       
       const token = jwt.sign({ userId: user.id, name: user.name, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
       return res.json({ user: { id: user.id, name: user.name, email: user.email }, token });
@@ -111,7 +92,9 @@ router.get('/me', authMiddleware, async (req, res) => {
         credit_score: 750,
         spending_profile: {}
       };
-      return res.json({ user });
+      // Never send the password hash to the browser
+      const { password_hash, ...safeUser } = user;
+      return res.json({ user: safeUser });
     }
   } catch (err) {
     res.status(500).json({ error: 'Server error' });

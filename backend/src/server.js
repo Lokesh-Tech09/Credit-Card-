@@ -1,7 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
-const { initDb, connectRedis } = require('./db');
+const { initDb, connectRedis, seedDemoUser } = require('./db');
 const { startCronJobs } = require('./services/cron');
 const userStore = require('./db/user-store');
 
@@ -25,6 +25,7 @@ const startServer = async () => {
   // Non-blocking — server starts even if they fail
   connectRedis().catch(() => {});
   await initDb().catch(() => {});
+  await seedDemoUser().catch(() => {}); // no-op when Postgres is offline
 
   // Seed demo user if the JSON store is empty (runs only when Postgres is offline)
   await userStore.seedTestUser();
