@@ -22,7 +22,7 @@ STACKR is a full-stack fintech web app that recommends and compares credit cards
 
 ## Quick start
 
-**Requirements:** Node.js 18+, Docker Desktop
+**Requirements:** Node.js 22+, Docker Desktop
 
 **Windows (one click):**
 
