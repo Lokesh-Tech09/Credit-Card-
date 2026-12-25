@@ -32,6 +32,7 @@ Thumbs.db
 
 # Project specific
 backend/.env
+backend/.jwt-secret
 frontend/.next/
 frontend/node_modules/
 backend/node_modules/

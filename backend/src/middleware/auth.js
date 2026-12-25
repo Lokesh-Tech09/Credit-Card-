@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'stackr_super_secret';
+const { JWT_SECRET } = require('../config/jwt');
 
 const authMiddleware = (req, res, next) => {
   const authHeader = req.headers.authorization;
