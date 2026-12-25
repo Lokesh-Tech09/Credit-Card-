@@ -12,6 +12,7 @@ export default function ProfileDashboard() {
   const [form, setForm] = useState({ monthly_income: 0, credit_score: 750 });
   const [savedPins, setSavedPins] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [alertPrefs, setAlertPrefs] = useState({ expiry: true, bonus: true, weekly: false });
 
   useEffect(() => {
@@ -41,10 +42,16 @@ export default function ProfileDashboard() {
 
   const savePreferences = async () => {
     const token = localStorage.getItem('stackr_token');
-    await fetch('http://localhost:4000/api/auth/me', {
+    setSaveError('');
+    const res = await fetch('http://localhost:4000/api/auth/me', {
       method: 'PUT', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
       body: JSON.stringify({ ...form, spending_profile: {} })
-    }).catch(() => {});
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      const data = res ? await res.json().catch(() => ({})) : {};
+      setSaveError(data.error || 'Could not save. Make sure the backend is running.');
+      return;
+    }
     setUser((u: any) => ({ ...u, ...form }));
     setEditing(false);
     setSaved(true);
@@ -106,6 +113,7 @@ export default function ProfileDashboard() {
                 SAVE PROFILE
               </button>
             )}
+            {saveError && <div style={{ textAlign: 'center', marginTop: 12, color: 'var(--magenta)', fontSize: '0.85rem' }}>⚠ {saveError}</div>}
             {saved && <div style={{ textAlign: 'center', marginTop: 12, color: '#00b894', fontSize: '0.85rem' }}>✓ Profile saved</div>}
           </div>
 

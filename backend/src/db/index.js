@@ -6,14 +6,14 @@ const path = require('path');
 
 const pool = new Pool({
   user: process.env.POSTGRES_USER || 'stackr_user',
-  host: process.env.POSTGRES_HOST || 'localhost',
+  host: process.env.POSTGRES_HOST || '127.0.0.1',
   database: process.env.POSTGRES_DB || 'stackr_db',
   password: process.env.POSTGRES_PASSWORD || 'stackr_password',
   port: process.env.POSTGRES_PORT || 5432,
 });
 
 const redisClient = createClient({
-  url: process.env.REDIS_URL || 'redis://localhost:6379'
+  url: process.env.REDIS_URL || 'redis://127.0.0.1:6379'
 });
 
 let redisAvailable = false;

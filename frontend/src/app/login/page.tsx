@@ -40,10 +40,12 @@ export default function Login() {
         <div style={{ background: 'var(--ink2)', border: '1px solid var(--ghost)', borderRadius: 'var(--r)', padding: 40, width: '100%', maxWidth: 450 }}>
           <h2 style={{ fontFamily: 'var(--display)', fontSize: '2.5rem', color: 'var(--text-hi)', textAlign: 'center', marginBottom: 30 }}>WELCOME <span style={{ color: 'var(--cyan)' }}>BACK</span></h2>
 
-          {/* Demo credentials hint */}
-          <div style={{ background: 'rgba(0,200,200,0.08)', border: '1px solid rgba(0,200,200,0.25)', borderRadius: 8, padding: '10px 14px', marginBottom: 24, fontSize: '0.78rem', color: 'var(--cyan)', textAlign: 'center' }}>
-            Demo: <strong>test@stackr.com</strong> / <strong>password</strong>
-          </div>
+          {/* Demo account exists on local servers only */}
+          {process.env.NODE_ENV !== 'production' && (
+            <div style={{ background: 'rgba(0,200,200,0.08)', border: '1px solid rgba(0,200,200,0.25)', borderRadius: 8, padding: '10px 14px', marginBottom: 24, fontSize: '0.78rem', color: 'var(--cyan)', textAlign: 'center' }}>
+              Demo: <strong>test@stackr.com</strong> / <strong>password</strong>
+            </div>
+          )}
 
           <form onSubmit={login}>
             <div style={{ marginBottom: 20 }}>

@@ -4,6 +4,13 @@ const { query } = require('../db');
 const { getRankedCards } = require('../services/recommendation');
 const authMiddleware = require('../middleware/auth');
 const userCardsStore = require('../db/user-cards-store');
+const { validate, checkUserCard, checkCompare, checkRank } = require('../middleware/validate');
+
+// Card ids are always small positive whole numbers
+router.param('id', (req, res, next, id) => {
+  if (!/^[1-9]\d{0,8}$/.test(id)) return res.status(404).json({ error: 'Card not found' });
+  next();
+});
 
 // Full local card data as fallback when DB is unavailable
 const FALLBACK_CARDS = [
@@ -38,7 +45,7 @@ router.get('/user', authMiddleware, async (req, res) => {
 });
 
 // POST /api/cards/user -> add new custom card
-router.post('/user', authMiddleware, async (req, res) => {
+router.post('/user', authMiddleware, validate(checkUserCard), async (req, res) => {
   const c = req.body;
   try {
     if (await isDbAvailable()) {
@@ -58,7 +65,7 @@ router.post('/user', authMiddleware, async (req, res) => {
 });
 
 // POST /api/cards/compare -> evaluate users saved cards based on spend and mathematical formula
-router.post('/compare', authMiddleware, async (req, res) => {
+router.post('/compare', authMiddleware, validate(checkCompare), async (req, res) => {
   const { category, estimated_spend } = req.body;
   const categoryWeight = 1;
   try {
@@ -105,7 +112,7 @@ router.post('/compare', authMiddleware, async (req, res) => {
 });
 
 // POST /api/cards/rank
-router.post('/rank', async (req, res) => {
+router.post('/rank', validate(checkRank), async (req, res) => {
   const { priorities, profile, income, creditScore } = req.body;
   try {
     let cards = FALLBACK_CARDS;
@@ -143,18 +150,16 @@ router.get('/apply/:id', async (req, res) => {
     if (await isDbAvailable()) {
       const cardRes = await query('SELECT affiliate_link FROM cards WHERE id = $1', [req.params.id]);
       if (cardRes.rows.length) affiliate_link = cardRes.rows[0].affiliate_link;
-      const userId = req.query.uid || null;
       await query(
         'INSERT INTO applications (user_id, card_id, status, affiliate_source) VALUES ($1, $2, $3, $4)',
-        [userId, req.params.id, 'redirected', 'stackr']
+        [null, req.params.id, 'redirected', 'stackr']
       ).catch(() => {});
     }
     if (!affiliate_link) {
       const card = FALLBACK_CARDS.find(c => c.id === parseInt(req.params.id));
       affiliate_link = card?.affiliate_link || 'https://stackr.in';
     }
-    const userId = req.query.uid || null;
-    res.redirect(`${affiliate_link}?utm_source=stackr${userId ? '&user_id='+userId : ''}`);
+    res.redirect(`${affiliate_link}?utm_source=stackr`);
   } catch (error) {
     console.error(error);
     res.status(500).send('Redirect failed');

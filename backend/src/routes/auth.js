@@ -2,11 +2,23 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const { rateLimit } = require('express-rate-limit');
 const { query } = require('../db');
 const authMiddleware = require('../middleware/auth');
 const userStore = require('../db/user-store');
 
 const { JWT_SECRET } = require('../config/jwt');
+const { validate, checkRegister, checkLogin, checkProfile } = require('../middleware/validate');
+
+// Slows down password guessing: only failed attempts count
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many attempts. Please try again in 15 minutes.' }
+});
 
 const isDbAvailable = async () => {
   try {
@@ -16,10 +28,8 @@ const isDbAvailable = async () => {
 };
 
 // ── Register ──────────────────────────────────────────────────────────────────
-router.post('/register', async (req, res) => {
+router.post('/register', authLimiter, validate(checkRegister), async (req, res) => {
   const { name, email, password } = req.body || {};
-  if (!name || !email || !password)
-    return res.status(400).json({ error: 'Name, email and password are required' });
 
   try {
     const hash = await bcrypt.hash(password, 10);
@@ -45,10 +55,8 @@ router.post('/register', async (req, res) => {
 });
 
 // ── Login ─────────────────────────────────────────────────────────────────────
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, validate(checkLogin), async (req, res) => {
   const { email, password } = req.body || {};
-  if (!email || !password)
-    return res.status(400).json({ error: 'Email and password are required' });
 
   try {
     if (await isDbAvailable()) {
@@ -102,7 +110,7 @@ router.get('/me', authMiddleware, async (req, res) => {
 });
 
 // ── PUT /me ───────────────────────────────────────────────────────────────────
-router.put('/me', authMiddleware, async (req, res) => {
+router.put('/me', authMiddleware, validate(checkProfile), async (req, res) => {
   const { monthly_income, credit_score, spending_profile } = req.body || {};
   try {
     if (await isDbAvailable()) {
