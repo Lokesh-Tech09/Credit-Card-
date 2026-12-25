@@ -66,7 +66,7 @@ export default function CalculatorPage() {
           CASHBACK <span style={{ color: 'var(--cyan)' }}>CALCULATOR</span>
         </h1>
         <p style={{ maxWidth: 600, marginTop: 12, lineHeight: 1.7, color: 'var(--text)' }}>
-          Enter your average monthly spending. STACKR calculates your exact ₹ returns for every card — monthly and yearly.
+          Enter your average monthly spending. STACKR estimates your ₹ returns for every card — monthly and yearly. Shopping assumes you buy where each card pays its best rate, such as Amazon, Flipkart or online, and ignores monthly reward caps.
         </p>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 32, marginTop: 50 }}>

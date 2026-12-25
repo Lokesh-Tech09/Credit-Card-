@@ -1,3 +1,13 @@
+// Cards name their shopping rewards by store, so "shopping" uses the card's best shopping rate.
+const SHOPPING_KEYS = ['shopping', 'online', 'amazon', 'flipkart'];
+
+function rateFor(rules, category) {
+  const fallback = rules.other ?? 0.5;
+  if (category !== 'shopping') return rules[category] ?? fallback;
+  const rates = SHOPPING_KEYS.map(key => rules[key]).filter(rate => rate !== undefined);
+  return rates.length ? Math.max(...rates) : fallback;
+}
+
 function calculateYearlyBenefit(card, profile) {
   // Simple heuristic for calculating cashback mapping.
   // Profile: { shopping: 10000, travel: 5000, fuel: 3000, bills: 4000 }
@@ -11,8 +21,7 @@ function calculateYearlyBenefit(card, profile) {
     for (const [cat, spend] of Object.entries(profile)) {
       totalSpend += spend;
       
-      // Match category to exact rule or fallback to "other", default 0.5%
-      const pct = rules[cat] || rules['other'] || 0.5;
+      const pct = rateFor(rules, cat);
       totalCashback += (spend * 12) * (pct / 100);
     }
   }
