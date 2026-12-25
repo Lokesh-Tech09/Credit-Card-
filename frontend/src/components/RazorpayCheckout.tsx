@@ -37,8 +37,7 @@ export default function RazorpayCheckout({ userId, token, onPaymentSuccess }: { 
 
       // 2. Open Razorpay Checkout Window
       const options = {
-        // We use a dummy key here or read from ENV ideally. NextJS public env `process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID`
-        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_placeholder_key_id",
+        key: orderData.key_id,
         amount: orderData.amount,
         currency: orderData.currency,
         name: "STACKR Pro",

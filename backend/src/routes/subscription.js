@@ -31,6 +31,15 @@ const requirePayments = (req, res, next) => {
   next();
 };
 
+const PRO_PRICE_PAISE = 999 * 100; // ₹999 / year
+
+const signatureMatches = (data, secret, signature) => {
+  if (typeof signature !== 'string') return false;
+  const expected = Buffer.from(crypto.createHmac('sha256', secret).update(data).digest('hex'));
+  const received = Buffer.from(signature);
+  return expected.length === received.length && crypto.timingSafeEqual(expected, received);
+};
+
 const isDbAvailable = async () => {
   try {
     await query('SELECT 1');
@@ -64,46 +73,55 @@ router.get('/status', authMiddleware, async (req, res) => {
 // ── Create Order ──────────────────────────────────────────────────────────────
 router.post('/create-order', authMiddleware, requirePayments, async (req, res) => {
   try {
-    // Pro plan is ₹999 / year
-    const amount = 999 * 100; // in paise
+    const amount = PRO_PRICE_PAISE;
     const currency = 'INR';
 
     const options = {
       amount,
       currency,
       receipt: `receipt_order_${req.user.userId}`,
-      payment_capture: 1 // Auto capture
+      payment_capture: 1, // Auto capture
+      notes: { user_id: String(req.user.userId) } // checked again in verify-payment
     };
 
     const order = await razorpayInstance.orders.create(options);
     if (!order) return res.status(500).json({ error: 'Failed to create Razorpay order' });
 
-    res.json(order);
+    // key_id is the public half of the key pair; the checkout window needs it
+    res.json({ id: order.id, amount: order.amount, currency: order.currency, key_id: RAZORPAY_KEY_ID });
   } catch (error) {
     console.error('Create Order Error:', error);
-    res.status(500).json({ error: 'Failed to initiate payment', details: error.message });
+    res.status(500).json({ error: 'Failed to initiate payment' });
   }
 });
 
 // ── Verify Payment ────────────────────────────────────────────────────────────
 router.post('/verify-payment', authMiddleware, requirePayments, async (req, res) => {
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
 
   if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
     return res.status(400).json({ error: 'Invalid payment details' });
   }
 
   // Verify Signature
-  const shasum = crypto.createHmac('sha256', RAZORPAY_KEY_SECRET);
-  shasum.update(`${razorpay_order_id}|${razorpay_payment_id}`);
-  const digest = shasum.digest('hex');
-
-  if (digest !== razorpay_signature) {
+  if (!signatureMatches(`${razorpay_order_id}|${razorpay_payment_id}`, RAZORPAY_KEY_SECRET, razorpay_signature)) {
     return res.status(400).json({ error: 'Transaction not legit!' });
   }
 
-  // Calculate 1 year from now
-  const endDate = new Date();
+  // A valid signature only proves that someone paid. Check it was this user, for this plan.
+  let order;
+  try {
+    order = await razorpayInstance.orders.fetch(razorpay_order_id);
+  } catch (error) {
+    console.error('Fetch Order Error:', error);
+    return res.status(502).json({ error: 'Could not confirm the payment with Razorpay' });
+  }
+  if (order.notes?.user_id !== String(req.user.userId) || Number(order.amount) !== PRO_PRICE_PAISE) {
+    return res.status(400).json({ error: 'This payment does not match your account' });
+  }
+
+  // One year from the order date, so sending the same payment again cannot add more time
+  const endDate = new Date(order.created_at * 1000);
   endDate.setFullYear(endDate.getFullYear() + 1);
 
   try {
@@ -133,20 +151,12 @@ router.post('/verify-payment', authMiddleware, requirePayments, async (req, res)
 });
 
 // ── Webhook Handler ───────────────────────────────────────────────────────────
-router.post('/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+router.post('/webhook', async (req, res) => {
   const secret = RAZORPAY_WEBHOOK_SECRET;
   if (!secret) return res.status(503).json({ error: 'Webhook is not set up on this server' });
 
-  const shasum = crypto.createHmac('sha256', secret);
-  // Re-stringify the body to verify. This requires express to NOT parse body beforehand,
-  // Or we just verify using req.rawBody if configured. 
-  // Given we use express.json() globally in server.js, we should handle stringification
-  shasum.update(JSON.stringify(req.body));
-  const digest = shasum.digest('hex');
-
-  const providedSignature = req.headers['x-razorpay-signature'];
-
-  if (digest === providedSignature) {
+  // rawBody is saved by express.json() in server.js
+  if (req.rawBody && signatureMatches(req.rawBody, secret, req.headers['x-razorpay-signature'])) {
     console.log('Webhook validated successfully.');
     
     // Process Event
