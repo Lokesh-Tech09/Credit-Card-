@@ -23,7 +23,10 @@ export default function CompareEngine() {
     fetch('http://localhost:4000/api/cards/user', {
       headers: { 'Authorization': `Bearer ${token}` }
     })
-    .then(r => r.json())
+    .then(r => {
+        if (r.status === 401) { localStorage.removeItem('stackr_token'); window.location.href = '/login'; }
+        return r.json();
+      })
     .then(data => {
       if (!data.cards || data.cards.length === 0) setHasUserCards(false);
     }).catch(() => setHasUserCards(false));

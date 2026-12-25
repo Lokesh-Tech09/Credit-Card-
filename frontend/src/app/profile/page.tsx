@@ -20,7 +20,10 @@ export default function ProfileDashboard() {
 
     fetch('http://localhost:4000/api/auth/me', {
       headers: { 'Authorization': `Bearer ${token}` }
-    }).then(r => r.json()).then(data => {
+    }).then(async r => {
+      // The login has expired or is no longer valid
+      if (r.status === 401) { localStorage.removeItem('stackr_token'); window.location.href = '/login'; return; }
+      const data = await r.json();
       setUser(data.user);
       setForm({ monthly_income: data.user.monthly_income || 0, credit_score: data.user.credit_score || 750 });
     }).catch(() => {
